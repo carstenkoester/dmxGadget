@@ -82,10 +82,20 @@ class dmxGadget
     unsigned long previousMillis = 0;
     unsigned long previousOutputLoopCount = 0;
 
+    // CPU load per core since the previous call, e.g. "3%/41%" (core 0 / core 1), for the
+    // status line. From FreeRTOS run-time statistics (idle task time), which the Arduino core
+    // build enables; "n/a" in a build without them.
+    const char* _cpuLoad();
+
     float _getBatteryVolts() { return (battery ? battery->getBatteryVolts() : 0.0); };
     unsigned int _getBatteryChargeLevel() { return(battery ? battery->getBatteryChargeLevel() : 0); };
 
     std::string _appName;
+
+  private:
+    uint32_t _cpuIdlePrev[portNUM_PROCESSORS] = {};
+    uint32_t _cpuTimePrev = 0;
+    char _cpuLoadText[8 * portNUM_PROCESSORS] = "";
 };
 
 #endif

@@ -70,7 +70,7 @@ void DmxNowDmxGadget::loop()
       unsigned int deltaMillis = currentMillis-previousMillis;
       const uint8_t* xmtr_mac = receiver.getXmtr();
 
-      Serial.printf("DMXNow Channel %d, Univ %d, Addr %d, Lock %d, Xmtr %02x:%02x:%02x:%02x:%02x:%02x, RSSI %d, Uptime: %d, RxCount: %d (+%d, %.2f/sec), invalid %d (+%d, %.2f/sec, %.2f%%), seq err %d (+%d, %.2f/sec, %.2f%%), wrong univ %d (+%d, %.2f/sec, %.2f%%), loop %d (+%d, %.2f/sec), bat %.2fV (%d%%), BLE act %d\n",
+      Serial.printf("DMXNow Channel %d, Univ %d, Addr %d, Lock %d, Xmtr %02x:%02x:%02x:%02x:%02x:%02x, RSSI %d, Uptime: %d, RxCount: %d (+%d, %.2f/sec), invalid %d (+%d, %.2f/sec, %.2f%%), seq err %d (+%d, %.2f/sec, %.2f%%), wrong univ %d (+%d, %.2f/sec, %.2f%%), loop %d (+%d, %.2f/sec), cpu %s, bat %.2fV (%d%%), BLE act %d\n",
         channel.value(),
         universe.value(),
         dmxAddress.value(),
@@ -83,6 +83,7 @@ void DmxNowDmxGadget::loop()
         seqErrors, seqErrors-previousSeqErrors, ((float)(seqErrors-previousSeqErrors)/deltaMillis*1000), ((((float)(seqErrors-previousSeqErrors)/(rxCount-previousRxCount))*100)),
         wrongUniverse, wrongUniverse-previousWrongUniverse, ((float)(wrongUniverse-previousWrongUniverse)/deltaMillis*1000), ((((float)(wrongUniverse-previousWrongUniverse)/(rxCount-previousRxCount))*100)),
         outputLoopCount, outputLoopCount-previousOutputLoopCount, ((float)(outputLoopCount-previousOutputLoopCount)/deltaMillis*1000),
+        _cpuLoad(),
         _getBatteryVolts(), _getBatteryChargeLevel(),
         config.active()
       );

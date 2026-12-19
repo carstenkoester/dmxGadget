@@ -75,7 +75,7 @@ universe return 0), so a sketch can switch protocols by changing the class name.
 - **Battery monitoring** on boards with a battery voltage pin (Huzzah32, Feather ESP32 V2).
 - **NeoPixel strip**: with a LED count in the constructor, `gadget.strip` is an
   `Adafruit_NeoPixel` on the board's NeoPixel data pin, ready to use.
-- **Status line** on the serial port every 5 s: reception counters, errors, battery, BLE state.
+- **Status line** on the serial port every 5 s: reception counters, errors, CPU load per core, battery, BLE state.
 
 ## Boards
 
