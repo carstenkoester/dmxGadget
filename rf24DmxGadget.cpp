@@ -26,7 +26,9 @@ void rf24DmxGadget::setup(std::vector<BLEConfigItem*> userConfigItems, const cha
 
   // Start the receiver
   receiver.debug = true;
-  receiver.begin((wdmxID_t)wdmxID.value(), this->onScan);
+  if (!receiver.begin((wdmxID_t)wdmxID.value(), this->onScan)) {
+    fatalError(DMXGADGET_ERROR_RADIO_MISSING);
+  }
 
   _reconfigureWDT(DEFAULT_RECEIVE_LOOP_WDT_TIMEOUT);
 };

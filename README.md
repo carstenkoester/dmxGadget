@@ -69,7 +69,8 @@ universe return 0), so a sketch can switch protocols by changing the class name.
   Settings are stored in flash. BLE is switched off when the window closes, so it does not
   compete with WiFi/ESP-NOW for the radio during the show.
 - **Status LED**: shows scanning, receiving and configuration states on the board's status LED
-  or status NeoPixel.
+  or status NeoPixel. Fatal errors blink a code (n blinks, pause), then the board restarts:
+  2 blinks = the nRF24L01 does not respond (rf24DmxGadget).
 - **Watchdog**: the board restarts when it hangs, or when it receives nothing for 20 s after
   having locked onto a transmitter (2 minutes while still searching).
 - **Battery monitoring** on boards with a battery voltage pin (Huzzah32, Feather ESP32 V2).
