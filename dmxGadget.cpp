@@ -116,6 +116,37 @@ void dmxGadget::loop() {
   }
 }
 
+const char* dmxGadget::_cpuLoad() {
+#if CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS
+  // The idle task's run time over the elapsed time, on the run-time statistics clock. 32-bit
+  // counters wrap (every ~71 minutes at 1 MHz); unsigned differences stay right as long as
+  // the status interval is shorter than that.
+  uint32_t now = (uint32_t)portGET_RUN_TIME_COUNTER_VALUE();
+  uint32_t elapsed = now - _cpuTimePrev;
+  char* out = _cpuLoadText;
+  size_t left = sizeof(_cpuLoadText);
+  for (int core = 0; core < portNUM_PROCESSORS; core++) {
+    uint32_t idle = (uint32_t)ulTaskGetIdleRunTimeCounterForCore(core);
+    uint32_t idleDelta = idle - _cpuIdlePrev[core];
+    _cpuIdlePrev[core] = idle;
+    unsigned int load = 0;
+    if (elapsed > 0 && idleDelta < elapsed) {
+      load = (unsigned int)(100 - (uint64_t)idleDelta * 100 / elapsed);
+    }
+    int n = snprintf(out, left, "%s%u%%", core ? "/" : "", load);
+    if (n < 0 || (size_t)n >= left) {
+      break;
+    }
+    out += n;
+    left -= n;
+  }
+  _cpuTimePrev = now;
+  return _cpuLoadText;
+#else
+  return "n/a";
+#endif
+}
+
 void dmxGadget::fatalError(unsigned int error_code) {
   _reconfigureWDT(1, false);
 

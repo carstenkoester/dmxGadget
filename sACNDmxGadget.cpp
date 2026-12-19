@@ -150,7 +150,7 @@ void sACNDmxGadget::loop()
     if (currentMillis > (previousMillis + (statusSeconds * 1000))) {
       unsigned int deltaMillis = currentMillis-previousMillis;
 
-      Serial.printf("%s, sACN Univ %d, Addr %d, Source \"%s\", Locked %d, Rate %d, Uptime: %d, RxCount: %d (+%d, %.2f/sec), loop %d (+%d, %.2f/sec), bat %.2fV (%d%%), BLE act %d\n",
+      Serial.printf("%s, sACN Univ %d, Addr %d, Source \"%s\", Locked %d, Rate %d, Uptime: %d, RxCount: %d (+%d, %.2f/sec), loop %d (+%d, %.2f/sec), cpu %s, bat %.2fV (%d%%), BLE act %d\n",
         _networkStatus().c_str(),
         universe.value(),
         dmxAddress.value(),
@@ -160,6 +160,7 @@ void sACNDmxGadget::loop()
         currentMillis/1000,
         rxCount, rxCount-previousRxCount, ((float)(rxCount-previousRxCount)/deltaMillis*1000),
         outputLoopCount, outputLoopCount-previousOutputLoopCount, ((float)(outputLoopCount-previousOutputLoopCount)/deltaMillis*1000),
+        _cpuLoad(),
         _getBatteryVolts(), _getBatteryChargeLevel(),
         config.active()
       );
