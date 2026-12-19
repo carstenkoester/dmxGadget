@@ -14,8 +14,8 @@ unsigned long DmxNowDmxGadget::_last_receive_millis = 0;
 DmxNowDmxGadget::DmxNowDmxGadget(const char* name, dmxgadget_board_t board, unsigned int led_count):
   dmxGadget(name, board, led_count),
   receiver(),
-  universe("DMX Universe", DEFAULT_DMXNOW_UNIVERSE, UNIVERSE_MIN, UNIVERSE_MAX),
-  channel("Wifi Channel", DEFAULT_DMXNOW_WIFI_CHANNEL, WIFI_CHANNEL_MIN, WIFI_CHANNEL_MAX)
+  universe("DMX Universe", DMXNOW_DEFAULT_UNIVERSE, UNIVERSE_MIN, UNIVERSE_MAX),
+  channel("Wifi Channel", DMXNOW_WIFI_CHANNEL_AUTO, DMXNOW_WIFI_CHANNEL_AUTO, WIFI_CHANNEL_MAX)
 {
 };
 
@@ -70,13 +70,13 @@ void DmxNowDmxGadget::loop()
       unsigned int deltaMillis = currentMillis-previousMillis;
       const uint8_t* xmtr_mac = receiver.getXmtr();
 
-      Serial.printf("DMXNow Channel %d, Univ %d, Addr %d, Lock %d, Xmtr %02x:%02x:%02x:%02x:%02x:%02x, RSSI %d, Uptime: %d, RxCount: %d (+%d, %.2f/sec), invalid %d (+%d, %.2f/sec, %.2f%%), seq err %d (+%d, %.2f/sec, %.2f%%), wrong univ %d (+%d, %.2f/sec, %.2f%%), loop %d (+%d, %.2f/sec), bat %.2fV (%d%%), BLE act %d\n",
-        channel.value(),
+      Serial.printf("DMXNow Channel %d%s, Univ %d, Addr %d, Lock %d, Xmtr %02x:%02x:%02x:%02x:%02x:%02x, RSSI %d, Uptime: %d, RxCount: %d (+%d, %.2f/sec), invalid %d (+%d, %.2f/sec, %.2f%%), seq err %d (+%d, %.2f/sec, %.2f%%), wrong univ %d (+%d, %.2f/sec, %.2f%%), loop %d (+%d, %.2f/sec), bat %.2fV (%d%%), BLE act %d\n",
+        receiver.wifiChannel, (channel.value() == DMXNOW_WIFI_CHANNEL_AUTO) ? " (auto)" : "",
         universe.value(),
         dmxAddress.value(),
         receiver.isLocked(),
         xmtr_mac[0], xmtr_mac[1], xmtr_mac[2], xmtr_mac[3], xmtr_mac[4], xmtr_mac[5],
-        WiFi.RSSI(),
+        receiver.rssi(),
         currentMillis/1000,
         rxCount, rxCount-previousRxCount, ((float)(rxCount-previousRxCount)/deltaMillis*1000),
         rxInvalid, rxInvalid-previousInvalid, ((float)(rxInvalid-previousInvalid)/deltaMillis*1000), ((((float)(rxInvalid-previousInvalid)/(rxCount-previousRxCount))*100)),
