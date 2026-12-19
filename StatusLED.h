@@ -16,6 +16,9 @@ class StatusLED
     void blink(const unsigned int cycle_time);
     void breathe(const unsigned int cycle_time);
 
+    // 0..100 % of full brightness, applied to everything the LED shows. 0 keeps it off.
+    void setBrightness(const unsigned int percent);
+
     // Blink a number of times to indicate a specific error. Note that unlike other functions in ths class, this one will block.
     void error_blink(const unsigned int num_blinks);
 
@@ -24,7 +27,10 @@ class StatusLED
     unsigned int error_blink_repeat_count = 2;
 
   protected:
-    int16_t _pin;
+    void _write(const unsigned char level);   // level 0..255, scaled by the brightness
+
+    int16_t _pin = -1;
+    unsigned int _brightness = 100;
     unsigned char _level = 0;
     enum breathe_direction_t {
       DIRECTION_UP,

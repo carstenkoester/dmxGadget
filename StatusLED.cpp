@@ -23,18 +23,36 @@ void StatusLED::setup(const int16_t pin)
   off();
 }
 
+void StatusLED::setBrightness(const unsigned int percent)
+{
+  unsigned int brightness = (percent > 100) ? 100 : percent;
+  if (brightness == _brightness) {
+    return;
+  }
+  _brightness = brightness;
+  RETURN_IF_NO_STATUS_LED;
+  _write(_level);
+}
+
+void StatusLED::_write(const unsigned char level)
+{
+  analogWrite(_pin, (level * _brightness) / 100);
+}
+
 void StatusLED::on()
 {
   RETURN_IF_NO_STATUS_LED;
 
-  digitalWrite(_pin, 255);
+  _level = 255;
+  _write(_level);
 }
 
 void StatusLED::off()
 {
   RETURN_IF_NO_STATUS_LED;
 
-  digitalWrite(_pin, 0);
+  _level = 0;
+  _write(_level);
 }
 
 void StatusLED::blink(const unsigned int cycle_time)
@@ -51,7 +69,7 @@ void StatusLED::blink(const unsigned int cycle_time)
   } else {
     _level = 0;
   }
-  analogWrite(_pin, _level);
+  _write(_level);
   _last_millis = currentMillis;
 }
 
@@ -85,7 +103,7 @@ void StatusLED::breathe(const unsigned int cycle_time)
     }
   }
 
-  analogWrite(_pin, _level);
+  _write(_level);
   _last_millis = currentMillis;
 }
 
