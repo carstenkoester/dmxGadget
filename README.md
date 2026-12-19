@@ -74,7 +74,13 @@ universe return 0), so a sketch can switch protocols by changing the class name.
   having locked onto a transmitter (2 minutes while still searching).
 - **Battery monitoring** on boards with a battery voltage pin (Huzzah32, Feather ESP32 V2).
 - **NeoPixel strip**: with a LED count in the constructor, `gadget.strip` is an
-  `Adafruit_NeoPixel` on the board's NeoPixel data pin, ready to use.
+  `Adafruit_NeoPixel` on the board's NeoPixel data pin, ready to use. The count is also a BLE
+  setting, "LED Count" (default: the constructor's count; applies after a restart), so one
+  firmware fits strips of different lengths; sketches use `strip.numPixels()`. Its upper limit
+  is `gadget.maxLedCount`, 750 by default: sending a pixel takes ~30 us, so 750 pixels take
+  ~22.5 ms (~44 updates per second, about the rate of a full DMX universe), and longer strips
+  cannot follow every DMX frame. Set `maxLedCount` before `setup()` to allow more, or to 0 for
+  no "LED Count" setting (sketches laid out per pixel).
 - **Status line** on the serial port every 5 s: reception counters, errors, battery, BLE state.
 
 ## Boards

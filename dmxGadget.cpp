@@ -72,6 +72,12 @@ void dmxGadget::setup(std::vector<BLEConfigItem*> additionalBLEConfigItems, cons
   // Start BLE Configuration
   config.begin(_appName.c_str());
   config.addItem(dmxAddress);
+  if ((_ledCount > 0) && (maxLedCount > 0)) {
+    _ledCountItem = new BLEUIntConfigItem("LED Count", _ledCount, 1, max(maxLedCount, _ledCount));
+    config.addItem(*_ledCountItem);
+    _ledCount = _ledCountItem->value();
+    strip.updateLength(_ledCount);
+  }
 
   for(typename std::vector<BLEConfigItem*>::iterator iter = additionalBLEConfigItems.begin(); iter != additionalBLEConfigItems.end(); ++iter) {
     config.addItem(**iter);

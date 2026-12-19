@@ -11,7 +11,7 @@
  */
 #include <DmxNowDmxGadget.h>   // or sACNDmxGadget.h / rf24DmxGadget.h (see the Dimmer example)
 
-#define LED_COUNT  30
+#define LED_COUNT  30   // default of the "LED Count" setting (BLE)
 
 DmxNowDmxGadget gadget("Color", DMXGADGET_BOARD_SPARKLE_MOTION_MINI, LED_COUNT);
 

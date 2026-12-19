@@ -30,6 +30,10 @@
 #define DEFAULT_BLE_CONFIG_DISABLE_SECONDS      60   // Disable BLE configuration after one minute uptime
 #define DEFAULT_STATUS_SECONDS                   5   // Print status update every n seconds. Set to zero to disable.
 #define DEFAULT_DMX_SLOT                         1
+// Upper limit of the "LED Count" setting (gadget.maxLedCount, may be raised before setup()).
+// Sending one pixel takes ~30 us: 750 pixels take ~22.5 ms, ~44 updates per second, about the
+// rate of a full DMX universe. Longer strips cannot follow every DMX frame.
+#define DEFAULT_MAX_LED_COUNT                  750
 
 // Valid ranges for the BLE configuration items. Writes outside these are rejected, and a stored
 // value outside them falls back to the default (BLEUIntConfigItem min/max; needs a BLEConfig with
@@ -67,6 +71,9 @@ class dmxGadget
 
     unsigned int bleConfigDisableSeconds = DEFAULT_BLE_CONFIG_DISABLE_SECONDS;
     unsigned int statusSeconds = DEFAULT_STATUS_SECONDS;
+    // Upper limit of the "LED Count" setting; set before setup(). 0: no "LED Count" setting, the
+    // strip keeps the count given to the constructor (for sketches laid out per pixel).
+    unsigned int maxLedCount = DEFAULT_MAX_LED_COUNT;
 
     dmxgadget_board_t _board;
 
@@ -75,6 +82,10 @@ class dmxGadget
     void _reconfigureWDT(unsigned int timeout, bool panic = true);  
 
     unsigned int _ledCount;
+    // "LED Count" setting: only for gadgets constructed with a LED count (that count is its
+    // default) and maxLedCount > 0, created in setup() once maxLedCount is known. Read at setup(): a change over BLE
+    // applies after the next restart. Sketches use strip.numPixels().
+    BLEUIntConfigItem* _ledCountItem = nullptr;
 
     static StatusLED _statusLED;
 
