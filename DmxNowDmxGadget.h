@@ -10,7 +10,6 @@
 
 #include "dmxGadget-base.h"
 #include <DMXNow_Receiver.h>
-#include <WiFi.h>
 
 // "Wifi Channel" 0 (the default) scans channels 1..13 for the transmitter at every boot; 1..13
 // fixes the channel. Default universe: DMXNOW_DEFAULT_UNIVERSE from DMXNow.h, the same as the

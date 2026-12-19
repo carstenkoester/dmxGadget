@@ -76,7 +76,7 @@ void DmxNowDmxGadget::loop()
         dmxAddress.value(),
         receiver.isLocked(),
         xmtr_mac[0], xmtr_mac[1], xmtr_mac[2], xmtr_mac[3], xmtr_mac[4], xmtr_mac[5],
-        WiFi.RSSI(),
+        receiver.rssi(),
         currentMillis/1000,
         rxCount, rxCount-previousRxCount, ((float)(rxCount-previousRxCount)/deltaMillis*1000),
         rxInvalid, rxInvalid-previousInvalid, ((float)(rxInvalid-previousInvalid)/deltaMillis*1000), ((((float)(rxInvalid-previousInvalid)/(rxCount-previousRxCount))*100)),
