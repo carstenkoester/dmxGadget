@@ -31,6 +31,7 @@ void sACNDmxGadget::setup(std::vector<BLEConfigItem*> userConfigItems, const cha
   std::vector<BLEConfigItem*> extraConfigItems;
   if (!wired()) {
     extraConfigItems.push_back(&ssid);
+    passphrase.setWriteOnly();   // can be set over BLE, not read back
     extraConfigItems.push_back(&passphrase);
   }
   extraConfigItems.push_back(&universe);
