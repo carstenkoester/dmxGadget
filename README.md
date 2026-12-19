@@ -42,6 +42,8 @@ flowchart TD
 | `sACNDmxGadget` | sACN (E1.31) over WiFi, or over wired Ethernet on boards that have it | any lighting console or software that sends sACN, through a WiFi access point or the network | DMX Address, DMX Universe, Wifi SSID, Wifi Passphrase (WiFi only) |
 | `rf24DmxGadget` | [nRF24L01 wireless DMX](https://github.com/carstenkoester/WirelessDMXReceiver) | inexpensive commercial 2.4 GHz wireless DMX transmitters; needs an nRF24L01 module | DMX Address, Radio ID |
 
+All three also have "Status LED Brightness", plus any settings the sketch adds.
+
 `sACNDmxGadget` uses wired Ethernet when the board definition has it (`DMXGADGET_BOARD_WAVESHARE_ESP32_S3_ETH`,
 `DMXGADGET_BOARD_OLIMEX_ESP32_POE_ISO`; build the Olimex with the core's `esp32-poe-iso` board), and WiFi
 otherwise, including on the same hardware with the `..._NO_ETHERNET` board definitions.
@@ -69,7 +71,9 @@ universe return 0), so a sketch can switch protocols by changing the class name.
   Settings are stored in flash. BLE is switched off when the window closes, so it does not
   compete with WiFi/ESP-NOW for the radio during the show.
 - **Status LED**: shows scanning, receiving and configuration states on the board's status LED
-  or status NeoPixel.
+  or status NeoPixel. The BLE setting "Status LED Brightness" (0-100 %, default 100) dims it;
+  0 keeps it off in every state, for a dark stage. Power and charge LEDs that software cannot
+  switch stay on (tape).
 - **Watchdog**: the board restarts when it hangs, or when it receives nothing for 20 s after
   having locked onto a transmitter (2 minutes while still searching).
 - **Battery monitoring** on boards with a battery voltage pin (Huzzah32, Feather ESP32 V2).
