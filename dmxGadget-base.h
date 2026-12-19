@@ -72,6 +72,9 @@ class dmxGadget
 
   protected:
     static void onScan();                                         // Callback to be called during network search or channel scan
+    void _applyBleTimeout();
+    unsigned int _bleTimeoutApplied = 0;
+
     void _reconfigureWDT(unsigned int timeout, bool panic = true);  
 
     unsigned int _ledCount;

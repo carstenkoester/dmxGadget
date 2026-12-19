@@ -71,6 +71,7 @@ void dmxGadget::setup(std::vector<BLEConfigItem*> additionalBLEConfigItems, cons
 
   // Start BLE Configuration
   config.begin(_appName.c_str());
+  _applyBleTimeout();
   config.addItem(dmxAddress);
 
   for(typename std::vector<BLEConfigItem*>::iterator iter = additionalBLEConfigItems.begin(); iter != additionalBLEConfigItems.end(); ++iter) {
@@ -104,16 +105,21 @@ void dmxGadget::setup(std::vector<BLEConfigItem*> additionalBLEConfigItems, cons
   #endif
 }
 
+// BLEConfig closes the window bleConfigDisableSeconds after config.begin(), but not while a
+// client is connected. 0 closes it as soon as possible (BLEConfig's timeout 0 would keep it open).
+void dmxGadget::_applyBleTimeout() {
+  _bleTimeoutApplied = bleConfigDisableSeconds;
+  config.setTimeout((bleConfigDisableSeconds > 0) ? bleConfigDisableSeconds : 1,
+                    [] { Serial.printf("Disabling Bluetooth configuration\n"); });
+}
+
 void dmxGadget::loop() {
-  config.loop();
+  if (bleConfigDisableSeconds != _bleTimeoutApplied) {
+    _applyBleTimeout();   // changed at run time (e.g. a diagnostic sketch)
+  }
+  config.loop();            // closes the configuration window when its time is up
 
   outputLoopCount++;
-  unsigned long currentMillis = millis();
-
-  if ((currentMillis > (bleConfigDisableSeconds * 1000)) && (config.active() && !(config.connected()))) {
-    Serial.printf("Disabling Bluetooth configuration\n");
-    config.end();
-  }
 }
 
 void dmxGadget::fatalError(unsigned int error_code) {

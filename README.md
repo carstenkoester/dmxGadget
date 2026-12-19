@@ -57,7 +57,7 @@ universe return 0), so a sketch can switch protocols by changing the class name.
 ## What the library does
 
 - **Configuration over Bluetooth LE** for the first 60 s after power-up (longer while a client is
-  connected), with [BLEConfig](https://github.com/carstenkoester/BLEConfig). The gadget's DMX
+  connected; `gadget.bleConfigDisableSeconds`), with [BLEConfig](https://github.com/carstenkoester/BLEConfig). The gadget's DMX
   address and protocol settings are built in; a sketch adds its own settings by passing
   `BLEConfigItem`s to `setup()`:
 
