@@ -38,8 +38,8 @@
 #define DMX_ADDRESS_MAX                        512
 #define UNIVERSE_MIN                             1   // sACN (E1.31) universes 1..63999; DMXNow
 #define UNIVERSE_MAX                         63999   //   reserves 64000..65535 the same way
-#define WIFI_CHANNEL_MIN                         1   // 2.4 GHz channels 1..13 (14 would need the
-#define WIFI_CHANNEL_MAX                        13   //   WiFi country set to JP)
+#define WIFI_CHANNEL_MAX                        13   // 2.4 GHz channels 1..13 (14 would need the
+                                                     //   WiFi country set to JP)
 
 #define NEOPIXEL_LED_CONFIG   NEO_RGB + NEO_KHZ800   // NEO_GRB / NEO_RGB / NEO_RGBW
 
