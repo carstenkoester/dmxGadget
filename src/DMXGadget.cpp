@@ -30,7 +30,7 @@ DMXGadget::DMXGadget(const char* name, dmxgadget_board_t board, unsigned int led
   strip(led_count, -1, NEOPIXEL_LED_CONFIG),
   dmxAddress("DMX Address", DEFAULT_DMX_SLOT, DMX_ADDRESS_MIN, DMX_ADDRESS_MAX),
   statusLedBrightness("Status LED Brightness", DEFAULT_STATUS_LED_BRIGHTNESS, 0, 100),
-  blackoutOnSignalLoss("Blackout On Signal Loss", 0, 0, 2)
+  signalLossBlackoutSeconds("Signal Loss Blackout Seconds", 0, 0, SIGNAL_LOSS_BLACKOUT_MAX)
 {
   _ledCount = led_count;
   _appName = name;
@@ -159,8 +159,9 @@ unsigned long DMXGadget::_silentMillis() const {
 
 void DMXGadget::_checkSignal() {
   bool blackout = false;
-  if (blackoutOnSignalLoss.value() > 0) {
-    blackout = _silentMillis() > ((blackoutOnSignalLoss.value() == 1) ? _signalLossMillis() : SIGNAL_LOSS_LATE_MS);
+  if (signalLossBlackoutSeconds.value() > 0) {
+    // not before the signal counts as lost: sources send about once a second when nothing changes (sACN)
+    blackout = _silentMillis() > max(signalLossBlackoutSeconds.value() * 1000UL, _signalLossMillis());
   }
   if (blackout != _blackout) {
     Serial.printf(blackout ? "No signal: blackout\n" : "Signal is back\n");

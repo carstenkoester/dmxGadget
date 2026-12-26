@@ -108,11 +108,11 @@ a moving dot) keeps its `delay()` or `millis()` timing and simply reads the valu
   back in range. After 15 s it also searches for another transmitter, in the background (DMXNow, RF24).
   It does not restart. For something other than holding the last values:
 
-  - `gadget.setup(gadget.blackoutOnSignalLoss)` offers the BLE setting "Blackout On Signal Loss":
-    0 = no (default), 1 = at once (after 0.8 s without data, sACN 2.5 s), 2 = after 15 s. All channels
-    then read as 0 until the signal is back. Use it in sketches whose channels are intensities or
-    colours. "At once" needs good reception: with 10 % packet loss, DMXNow misses three packets in a
-    row every few minutes.
+  - `gadget.setup(gadget.signalLossBlackoutSeconds)` offers the BLE setting "Signal Loss Blackout
+    Seconds": after that many seconds without data, all channels read as 0 until the signal is back.
+    0 = no blackout (default); with sACN it takes at least 2.5 s. Use it in sketches whose channels are
+    intensities or colours. Very short times need good reception: with 1 and many lost packets, the
+    prop may flicker.
   - or look at `gadget.hasSignal()` in `loop()` and do what suits the prop.
 - **Watchdog and faults**: the gadget restarts when `loop()` has not run for 20 s, and when the
   receiver has a fault that it cannot repair, e.g. the nRF24L01 module stops responding. DMXGadget

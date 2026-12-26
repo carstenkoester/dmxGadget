@@ -27,7 +27,7 @@
 
 
 #define DEFAULT_WATCHDOG_SECONDS                20   // restart when loop() has not run for this long
-#define SIGNAL_LOSS_LATE_MS                  15000   // "Blackout On Signal Loss" 2
+#define SIGNAL_LOSS_BLACKOUT_MAX              3600   // "Signal Loss Blackout Seconds": at most an hour
 
 #define DEFAULT_BLE_CONFIG_DISABLE_SECONDS      60   // Disable BLE configuration after one minute uptime
 #define DEFAULT_STATUS_SECONDS                   5   // Print status update every n seconds. Set to zero to disable.
@@ -70,14 +70,14 @@ class DMXGadget
     void loop();
 
     // DMX addresses are 1..512. Addresses outside that range read as 0, and so does every address
-    // during a blackout (blackoutOnSignalLoss). getValues() copies slots that belong together:
+    // during a blackout (signalLossBlackoutSeconds). getValues() copies slots that belong together:
     // use it rather than several getValue() calls, e.g. for the pixels of a strip.
     uint8_t getValue(unsigned int address) const { return _blackout ? 0 : _receivedValue(address); };
     void getValues(unsigned int startAddress, unsigned int length, void* buffer) const;
 
     // Signal loss. Without a signal, the values stay as they were last received, and the gadget
     // looks for a transmitter in the background. A sketch that wants something else to happen can
-    // look at hasSignal() in loop(), or offer the ready-made setting: setup(gadget.blackoutOnSignalLoss).
+    // look at hasSignal() in loop(), or offer the ready-made setting: setup(gadget.signalLossBlackoutSeconds).
     bool hasSignal() const { return _silentMillis() <= _signalLossMillis(); };
     virtual unsigned long lastReceiveMillis() const = 0;   // millis() when data last arrived
 
@@ -103,11 +103,12 @@ class DMXGadget
     BLEUIntConfigItem dmxAddress;
     BLEUIntConfigItem statusLedBrightness;   // "Status LED Brightness", 0..100 %, 0 = off
 
-    // "Blackout On Signal Loss": 0 = no, hold the last values (default); 1 = at once (0.8 s without
-    // data, sACN 2.5 s); 2 = after 15 s. A blackout means that all channels read as 0 until the signal is
-    // back, which suits sketches whose channels are intensities or colours. Only offered over
-    // Bluetooth if the sketch passes it to setup(), like its own settings.
-    BLEUIntConfigItem blackoutOnSignalLoss;
+    // "Signal Loss Blackout Seconds": 0 = no blackout, hold the last values (default); otherwise the
+    // blackout starts after this many seconds without data, but not before hasSignal() is false (sACN:
+    // 2.5 s). A blackout means that all channels read as 0 until the signal is back, which suits
+    // sketches whose channels are intensities or colours. Only offered over Bluetooth if the sketch
+    // passes it to setup(), like its own settings.
+    BLEUIntConfigItem signalLossBlackoutSeconds;
 
     // The task watchdog restarts the gadget when loop() has not run for this long (a hang). Set
     // before setup(). 0: DMXGadget leaves the watchdog alone, and the sketch can use it.

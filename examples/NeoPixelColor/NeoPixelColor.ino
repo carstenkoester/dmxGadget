@@ -16,7 +16,7 @@
 DMXNowGadget gadget("Color", DMXGADGET_BOARD_SPARKLE_MOTION_MINI, LED_COUNT);
 
 void setup() {
-  gadget.setup(gadget.blackoutOnSignalLoss);
+  gadget.setup(gadget.signalLossBlackoutSeconds);
 }
 
 void loop() {
