@@ -9,7 +9,8 @@
 
 #include "SACNGadget.h"
 
-unsigned long SACNGadget::_lastReceiveMillis = 0;
+volatile unsigned long SACNGadget::_lastReceiveMillis = 0;
+volatile unsigned long SACNGadget::_taskMillis = 0;
 uint8_t SACNGadget::_dmxBuffer[DMXGADGET_SLOTS];
 portMUX_TYPE SACNGadget::_bufferLock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -52,6 +53,7 @@ void SACNGadget::_setup(std::vector<BLEConfigItem*> userConfigItems)
   Serial.printf("Listening for data on DMX universe %d\n", universe.value());
 
   // Start the receive task
+  _taskMillis = millis();
   xTaskCreatePinnedToCore(
     _startSACNReceiveThread, /* Function to implement the task */
     "sACN Receive Thread",   /* Name of the task */
@@ -69,9 +71,6 @@ void SACNGadget::_setup(std::vector<BLEConfigItem*> userConfigItems)
   }
   Serial.printf("Found source \"%s\"\n", recv.name());
 
-  // From here on, a gadget that receives nothing restarts.
-  _reconfigureWDT(DEFAULT_RECEIVE_LOOP_WDT_TIMEOUT);
-  esp_task_wdt_add_user("sACN_Receiver", &wdt_handle);
   _signalNewValues();   // the first values are new to the sketch, whatever they are
 };
 
@@ -113,10 +112,7 @@ void SACNGadget::_ethernetBegin()
   _eth = _board.eth.begin(_board.eth);
   if (_eth == nullptr) {
     Serial.printf("Ethernet failed to start (board definition \"%s\"; for internal MAC boards, build with the matching core board)\n", _board.display_name);
-    while (true) {
-      _statusLED.blink(50);
-      delay(25);
-    }
+    fatalError(DMXGADGET_ERROR_ETHERNET);
   }
 
   // The driver keeps the link and DHCP going by itself; only wait for the first address.
@@ -175,11 +171,19 @@ void SACNGadget::loop()
   }
 }
 
-void SACNGadget::getValues(unsigned int startAddress, unsigned int length, void* buffer) const
+void SACNGadget::_receivedValues(unsigned int startAddress, unsigned int length, void* buffer) const
 {
   portENTER_CRITICAL(&_bufferLock);
   dmxgadget_get_slots(_dmxBuffer, startAddress, length, buffer);
   portEXIT_CRITICAL(&_bufferLock);
+}
+
+bool SACNGadget::isHealthy() const
+{
+  // Read the task's time first: updated in between, it would be newer than "now", and the
+  // difference would wrap to a huge number.
+  unsigned long taskMillis = _taskMillis;
+  return millis() - taskMillis < SACN_TASK_HUNG_MS;
 }
 
 void SACNGadget::_startSACNReceiveThread(void* _this)
@@ -190,12 +194,11 @@ void SACNGadget::_startSACNReceiveThread(void* _this)
 void SACNGadget::_sACNReceiveLoop()
 {
   static uint8_t packet[DMXGADGET_SLOTS];
-  bool haveSource = false;
   while(true) {
+    _taskMillis = millis();
     if (recv.update()) {
       _lastReceiveMillis = millis();
       rxCount++;
-      haveSource = true;
       recv.dmx(packet);   // copies the 512 slots
       if (memcmp(_dmxBuffer, packet, sizeof(_dmxBuffer)) != 0) {   // only this task writes the buffer
         portENTER_CRITICAL(&_bufferLock);
@@ -203,16 +206,8 @@ void SACNGadget::_sACNReceiveLoop()
         portEXIT_CRITICAL(&_bufferLock);
         _signalNewValues();
       }
-      if (wdt_handle != nullptr) {   // set once setup() has found the source
-        esp_task_wdt_reset_user(wdt_handle);
-      }
-    } else if (haveSource && recv.name()[0] == '\0') {
-      // The library timed the source out (2.5 s without data) and cleared its slots: so do we.
-      haveSource = false;
-      portENTER_CRITICAL(&_bufferLock);
-      memset(_dmxBuffer, 0, sizeof(_dmxBuffer));
-      portEXIT_CRITICAL(&_bufferLock);
-      _signalNewValues();
+      // (When a source has been silent for 2.5 s, the library drops it and accepts a new one. The
+      // last values stay in our buffer.)
     } else {
       // Nothing arrived: sleep one tick (1 ms) instead of polling the socket continuously,
       // which kept core 0 about half busy. lwIP queues packets that arrive meanwhile. (The

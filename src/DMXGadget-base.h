@@ -26,8 +26,8 @@
 #include "DimmingCurve.h"
 
 
-#define DEFAULT_SCAN_WDT_TIMEOUT               120   // 2-minute watchdog timeout while searching (only for a hang: searching itself has no time limit)
-#define DEFAULT_RECEIVE_LOOP_WDT_TIMEOUT        20   // 20-second watchdog timeout after we've locked on a transmitter
+#define DEFAULT_WATCHDOG_SECONDS                20   // restart when loop() has not run for this long
+#define SIGNAL_LOSS_BLACKOUT_MAX              3600   // "Signal Loss Blackout Seconds": at most an hour
 
 #define DEFAULT_BLE_CONFIG_DISABLE_SECONDS      60   // Disable BLE configuration after one minute uptime
 #define DEFAULT_STATUS_SECONDS                   5   // Print status update every n seconds. Set to zero to disable.
@@ -39,7 +39,8 @@
 #define DEFAULT_MAX_LED_COUNT                  750
 
 // fatalError() codes: the status LED blinks the code (n blinks, pause), then the gadget restarts.
-#define DMXGADGET_ERROR_RADIO_MISSING            2   // nRF24L01 not responding (RF24Gadget)
+#define DMXGADGET_ERROR_RADIO_MISSING            2   // nRF24L01 not responding (RF24Gadget); WiFi did not start (DMXNowGadget)
+#define DMXGADGET_ERROR_ETHERNET                 3   // Ethernet did not start (SACNGadget)
 #define DEFAULT_STATUS_LED_BRIGHTNESS          100   // percent; 0 keeps the status LED off
 
 // Valid ranges for the BLE configuration items. Writes outside these are rejected, and a stored
@@ -68,9 +69,21 @@ class DMXGadget
     void setup(ConfigItems&... configItems) { _setup({&configItems...}); }
     void loop();
 
-    virtual uint8_t getValue(unsigned int address) const = 0;
-    virtual void getValues(unsigned int startAddress, unsigned int length, void* buffer) const = 0;
-    virtual unsigned long lastReceiveMillis() const = 0;
+    // DMX addresses are 1..512. Addresses outside that range read as 0, and so does every address
+    // during a blackout (signalLossBlackoutSeconds). getValues() copies slots that belong together:
+    // use it rather than several getValue() calls, e.g. for the pixels of a strip.
+    uint8_t getValue(unsigned int address) const { return _blackout ? 0 : _receivedValue(address); };
+    void getValues(unsigned int startAddress, unsigned int length, void* buffer) const;
+
+    // Signal loss. Without a signal, the values stay as they were last received, and the gadget
+    // looks for a transmitter in the background. A sketch that wants something else to happen can
+    // look at hasSignal() in loop(), or offer the ready-made setting: setup(gadget.signalLossBlackoutSeconds).
+    bool hasSignal() const { return _silentMillis() <= _signalLossMillis(); };
+    virtual unsigned long lastReceiveMillis() const = 0;   // millis() when data last arrived
+
+    // False if the receiver has a fault that it could not repair (the radio does not respond, a
+    // task hangs). loop() then restarts the gadget. Having no signal is not a fault.
+    virtual bool isHealthy() const = 0;
 
     // True if at least one slot of the universe has changed since the last call of hasNewValues() or
     // waitForNewValues(). Repeated data without a change does not count.
@@ -90,6 +103,17 @@ class DMXGadget
     BLEUIntConfigItem dmxAddress;
     BLEUIntConfigItem statusLedBrightness;   // "Status LED Brightness", 0..100 %, 0 = off
 
+    // "Signal Loss Blackout Seconds": 0 = no blackout, hold the last values (default); otherwise the
+    // blackout starts after this many seconds without data, but not before hasSignal() is false (sACN:
+    // 2.5 s). A blackout means that all channels read as 0 until the signal is back, which suits
+    // sketches whose channels are intensities or colours. Only offered over Bluetooth if the sketch
+    // passes it to setup(), like its own settings.
+    BLEUIntConfigItem signalLossBlackoutSeconds;
+
+    // The task watchdog restarts the gadget when loop() has not run for this long (a hang). Set
+    // before setup(). 0: DMXGadget leaves the watchdog alone, and the sketch can use it.
+    unsigned int watchdogSeconds = DEFAULT_WATCHDOG_SECONDS;
+
     unsigned int bleConfigDisableSeconds = DEFAULT_BLE_CONFIG_DISABLE_SECONDS;
     unsigned int statusSeconds = DEFAULT_STATUS_SECONDS;
     // Upper limit of the "LED Count" setting; set before setup(). 0: no "LED Count" setting, the
@@ -106,10 +130,20 @@ class DMXGadget
     // take any time. Blinks the status LED, and restarts the gadget when a Bluetooth client
     // disconnects: new settings (e.g. the universe) are read at the start only.
     void _whileSearching(unsigned int blinkMillis);
+    void _checkSignal();
     void _applyBleTimeout();
     unsigned int _bleTimeoutApplied = 0;
 
-    void _reconfigureWDT(unsigned int timeout, bool panic = true);  
+    void _startWatchdog();
+    void _feedWatchdog();
+
+    // Slots as they were received, without the blackout.
+    virtual uint8_t _receivedValue(unsigned int address) const = 0;
+    virtual void _receivedValues(unsigned int startAddress, unsigned int length, void* buffer) const = 0;
+    // Without data for this long, the signal counts as lost.
+    virtual unsigned long _signalLossMillis() const = 0;
+    unsigned long _silentMillis() const;
+    volatile bool _blackout = false;
 
     unsigned int _ledCount;
     // "LED Count" setting: only for gadgets constructed with a LED count (that count is its
@@ -140,6 +174,7 @@ class DMXGadget
     const char* _buildTime;
 
   private:
+    esp_task_wdt_user_handle_t _watchdogUser = nullptr;
     uint32_t _cpuIdlePrev[portNUM_PROCESSORS] = {};
     uint32_t _cpuTimePrev = 0;
     char _cpuLoadText[8 * portNUM_PROCESSORS] = "";

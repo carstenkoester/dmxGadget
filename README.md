@@ -96,14 +96,28 @@ a moving dot) keeps its `delay()` or `millis()` timing and simply reads the valu
   compete with WiFi/ESP-NOW for the radio during the show.
 - **Status LED**: shows scanning, receiving and configuration states on the board's status LED
   or status NeoPixel. Fatal errors blink a code (n blinks, pause), then the board restarts:
-  2 blinks = the nRF24L01 does not respond (RF24Gadget). The BLE setting "Status LED
+  2 blinks = the nRF24L01 does not respond (RF24Gadget), 3 blinks = Ethernet did not start
+  (SACNGadget). The BLE setting "Status LED
   Brightness" (0-100 %, default 100) dims it; 0 keeps it off in every state, for a dark stage.
   Power and charge LEDs that software cannot switch stay on (tape).
-- **Searching and watchdog**: a gadget that finds no network, source or transmitter keeps searching,
-  with all protocols, and stays configurable over Bluetooth while it does. When the Bluetooth client
-  disconnects, it restarts to use the new settings. Once it has locked onto a transmitter, it restarts
-  when it receives nothing for 20 s, or when it hangs. An RF24 gadget also restarts after 5 minutes of
-  searching, in case its radio has a fault that goes unnoticed.
+- **Searching**: `setup()` returns once the gadget receives data. Until then it keeps searching for a
+  network, source or transmitter, with all protocols, and stays configurable over Bluetooth. When the
+  Bluetooth client disconnects, it restarts to use the new settings.
+- **Signal loss**, also for hours, is normal: a costume may have no reception outside the stage. The values
+  stay as they were last received, `loop()` keeps running, and the gadget goes on within a second when it is
+  back in range. After 15 s it also searches for another transmitter, in the background (DMXNow, RF24).
+  It does not restart. For something other than holding the last values:
+
+  - `gadget.setup(gadget.signalLossBlackoutSeconds)` offers the BLE setting "Signal Loss Blackout
+    Seconds": after that many seconds without data, all channels read as 0 until the signal is back.
+    0 = no blackout (default); with sACN it takes at least 2.5 s. Use it in sketches whose channels are
+    intensities or colours. Very short times need good reception: with 1 and many lost packets, the
+    prop may flicker.
+  - or look at `gadget.hasSignal()` in `loop()` and do what suits the prop.
+- **Watchdog and faults**: the gadget restarts when `loop()` has not run for 20 s, and when the
+  receiver has a fault that it cannot repair, e.g. the nRF24L01 module stops responding. DMXGadget
+  sets up the ESP32 task watchdog for this. `gadget.watchdogSeconds` changes the time; set it to 0
+  before `setup()` if your sketch uses the watchdog itself.
 - **Battery monitoring** on boards with a battery voltage pin (Huzzah32, Feather ESP32 V2).
 - **NeoPixel strip**: with a LED count in the constructor, `gadget.strip` is an
   `Adafruit_NeoPixel` on the board's NeoPixel data pin, ready to use. The count is also a BLE

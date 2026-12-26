@@ -32,21 +32,10 @@ void RF24Gadget::_setup(std::vector<BLEConfigItem*> userConfigItems)
       _signalNewValues();
     }
   });
-  unsigned long searchStart = millis();
-  bool found = receiver.begin(static_cast<WirelessDMXID>(wdmxID.value()), [this, searchStart] {
-    _whileSearching(200);
-    return config.connected() || (millis() - searchStart < RF24_SEARCH_RESTART_SECONDS * 1000UL);
-  });
-  if (!found) {
-    if (!receiver.radioConnected()) {
-      fatalError(DMXGADGET_ERROR_RADIO_MISSING);
-    }
-    Serial.printf("No transmitter found in %d seconds, restarting\n", RF24_SEARCH_RESTART_SECONDS);
-    Serial.flush();
-    ESP.restart();
+  if (!receiver.begin(static_cast<WirelessDMXID>(wdmxID.value()), [this] { _whileSearching(200); return true; })) {
+    fatalError(DMXGADGET_ERROR_RADIO_MISSING);
   }
 
-  _reconfigureWDT(DEFAULT_RECEIVE_LOOP_WDT_TIMEOUT);
   _signalNewValues();   // the first values are new to the sketch, whatever they are
 };
 

@@ -29,7 +29,8 @@ SemaphoreHandle_t DMXGadget::_newValues = xSemaphoreCreateBinary();
 DMXGadget::DMXGadget(const char* name, dmxgadget_board_t board, unsigned int led_count, const char* sketchFile, const char* buildTime):
   strip(led_count, -1, NEOPIXEL_LED_CONFIG),
   dmxAddress("DMX Address", DEFAULT_DMX_SLOT, DMX_ADDRESS_MIN, DMX_ADDRESS_MAX),
-  statusLedBrightness("Status LED Brightness", DEFAULT_STATUS_LED_BRIGHTNESS, 0, 100)
+  statusLedBrightness("Status LED Brightness", DEFAULT_STATUS_LED_BRIGHTNESS, 0, 100),
+  signalLossBlackoutSeconds("Signal Loss Blackout Seconds", 0, 0, SIGNAL_LOSS_BLACKOUT_MAX)
 {
   _ledCount = led_count;
   _appName = name;
@@ -46,13 +47,29 @@ DMXGadget::DMXGadget(const char* name, dmxgadget_board_t board, unsigned int led
   }
 };
 
-void DMXGadget::_reconfigureWDT(unsigned int timeout, bool panic) {
+// The task watchdog belongs to DMXGadget alone: the receiver libraries don't use it. It restarts the
+// gadget when loop() (or, in setup(), the search) stops running, or when a task keeps a core so
+// busy that its idle task never runs.
+void DMXGadget::_startWatchdog() {
+  if (watchdogSeconds == 0) {
+    return;
+  }
   esp_task_wdt_config_t twdt_config = {
-      .timeout_ms = timeout * 1000,
+      .timeout_ms = watchdogSeconds * 1000,
       .idle_core_mask = 0x03,    // Bitmask of all cores
-      .trigger_panic = panic,
+      .trigger_panic = true,
   };
   esp_task_wdt_reconfigure(&twdt_config);
+  if (esp_task_wdt_add_user("DMXGadget", &_watchdogUser) != ESP_OK) {
+    Serial.printf("Could not start the watchdog\n");
+    _watchdogUser = nullptr;
+  }
+}
+
+void DMXGadget::_feedWatchdog() {
+  if (_watchdogUser != nullptr) {
+    esp_task_wdt_reset_user(_watchdogUser);
+  }
 }
 
 void DMXGadget::_setup(std::vector<BLEConfigItem*> configItems)
@@ -62,7 +79,7 @@ void DMXGadget::_setup(std::vector<BLEConfigItem*> configItems)
   Serial.printf("Starting up!\n");
 
   // Enable WDT and status LED
-  _reconfigureWDT(DEFAULT_SCAN_WDT_TIMEOUT);
+  _startWatchdog();
   _statusLED.setup(_board.pins.status_led);
 
   // Start BLE Configuration
@@ -125,7 +142,43 @@ bool DMXGadget::waitForNewValues(unsigned int timeoutMs) {
   return xSemaphoreTake(_newValues, pdMS_TO_TICKS(timeoutMs)) == pdTRUE;
 }
 
+void DMXGadget::getValues(unsigned int startAddress, unsigned int length, void* buffer) const {
+  if (_blackout) {
+    memset(buffer, 0, length);
+  } else {
+    _receivedValues(startAddress, length, buffer);
+  }
+}
+
+unsigned long DMXGadget::_silentMillis() const {
+  // Read the time of the last packet first: one that arrives in between would be newer than "now",
+  // and the difference would wrap to a huge number.
+  unsigned long last = lastReceiveMillis();
+  return millis() - last;
+}
+
+void DMXGadget::_checkSignal() {
+  bool blackout = false;
+  if (signalLossBlackoutSeconds.value() > 0) {
+    // not before the signal counts as lost: sources send about once a second when nothing changes (sACN)
+    blackout = _silentMillis() > max(signalLossBlackoutSeconds.value() * 1000UL, _signalLossMillis());
+  }
+  if (blackout != _blackout) {
+    Serial.printf(blackout ? "No signal: blackout\n" : "Signal is back\n");
+    _blackout = blackout;
+    _signalNewValues();
+  }
+}
+
 void DMXGadget::loop() {
+  _feedWatchdog();
+  if (!isHealthy()) {
+    Serial.printf("The receiver has a fault: restarting\n");
+    Serial.flush();
+    ESP.restart();
+  }
+  _checkSignal();
+
   if (bleConfigDisableSeconds != _bleTimeoutApplied) {
     _applyBleTimeout();   // changed at run time (e.g. a diagnostic sketch)
   }
@@ -167,7 +220,7 @@ const char* DMXGadget::_cpuLoad() {
 }
 
 void DMXGadget::fatalError(unsigned int error_code) {
-  _reconfigureWDT(1, false);
+  _feedWatchdog();   // the blinking takes less than the watchdog's default time
 
   Serial.printf("FATAL ERROR: %d\n", error_code);
   _statusLED.errorBlink(error_code);
@@ -177,6 +230,7 @@ void DMXGadget::fatalError(unsigned int error_code) {
 
 void DMXGadget::_whileSearching(unsigned int blinkMillis)
 {
+  _feedWatchdog();
   _statusLED.blink(blinkMillis);
   if (config.getConnectionCount() > 0 && !config.connected()) {
     Serial.printf("Bluetooth client disconnected while searching: restarting, to use its settings\n");

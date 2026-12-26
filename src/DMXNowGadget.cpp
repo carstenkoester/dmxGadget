@@ -9,8 +9,6 @@
 
 #include "DMXNowGadget.h"
 
-unsigned long DMXNowGadget::_lastReceiveMillis = 0;
-
 DMXNowGadget::DMXNowGadget(const char* name, dmxgadget_board_t board, unsigned int led_count,
                            const char* sketchFile, const char* buildTime):
   DMXGadget(name, board, led_count, sketchFile, buildTime),
@@ -22,7 +20,6 @@ DMXNowGadget::DMXNowGadget(const char* name, dmxgadget_board_t board, unsigned i
 
 void DMXNowGadget::onReceive(bool changed)
 {
-  _lastReceiveMillis = millis();
   if (changed) {
     _signalNewValues();
   }
@@ -39,17 +36,13 @@ void DMXNowGadget::_setup(std::vector<BLEConfigItem*> userConfigItems)
 
   // Start the receiver
   receiver.debug = true;
-  receiver.begin(channel.value(), universe.value(), onReceive);
-
   Serial.printf("Waiting for receiver to lock on a transmitter\n");
-  while (!receiver.isLocked()) {
-    _whileSearching(200);
-    delay(25);
+  receiver.onReceive(onReceive);
+  if (!receiver.begin(channel.value(), universe.value(), [this] { _whileSearching(200); return true; })) {
+    fatalError(DMXGADGET_ERROR_RADIO_MISSING);
   }
   Serial.printf("Found transmitter\n");
   _signalNewValues();   // the first values are new to the sketch, whatever they are
-
-  _reconfigureWDT(DEFAULT_RECEIVE_LOOP_WDT_TIMEOUT);
 };
 
 void DMXNowGadget::loop()
@@ -58,7 +51,7 @@ void DMXNowGadget::loop()
   unsigned long currentMillis = millis();
 
   // If we have received data in the last 3.5 seconds, blink happily. Otherwise, blink fast.
-  if (currentMillis < _lastReceiveMillis+3500) {
+  if (currentMillis < receiver.lastRxMillis()+3500) {
     _statusLED.breathe(1500);
   } else {
     _statusLED.blink(80);

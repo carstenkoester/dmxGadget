@@ -5,7 +5,8 @@
  * DMXGadget dimmer: one LED (PWM) follows one DMX channel, with a dimming curve for even fades.
  *
  * After power-up the gadget is configurable over Bluetooth LE for 60 s (BLE name "Dimmer-xxxxxx"):
- * "DMX Address", plus the protocol's settings (DMXNow: "DMX Universe", "Wifi Channel").
+ * "DMX Address", plus the protocol's settings (DMXNow: "DMX Universe", "Wifi Channel"), and "Signal Loss
+ * Blackout Seconds": go dark after this long without a signal; 0 = hold the last value.
  *
  * Change the gadget class (and its header) to receive another protocol:
  *   DMXNowGadget  DMXNow (ESP-NOW) from a DMXNow transmitter
@@ -25,7 +26,7 @@ DMXNowGadget gadget("Dimmer", DMXGADGET_BOARD_SPARKLE_MOTION_MINI);
 DimmingCurve curve(2.2, PWM_BITS);   // gamma 2.2
 
 void setup() {
-  gadget.setup();
+  gadget.setup(gadget.signalLossBlackoutSeconds);
   analogWriteResolution(LED_PIN, PWM_BITS);
 }
 

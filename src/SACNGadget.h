@@ -17,6 +17,10 @@
 #define DEFAULT_SACN_SSID              "Change Me"
 #define DEFAULT_SACN_PASSPHRASE        "Change Me"
 
+#define SACN_SIGNAL_LOSS_MS                   2500   // the standard's time-out, also in the sACN library: sources may send only
+                                                     //   about once a second while nothing changes
+#define SACN_TASK_HUNG_MS                     5000   // isHealthy(): the receive task passes its loop every 1 ms
+
 #define SACN_SSID_LENGTH                        32
 #define SACN_PASSPHRASE_LENGTH                  63   // WPA2/WPA3 passphrases: 8..63 characters
 
@@ -27,12 +31,10 @@ class SACNGadget : public DMXGadget {
 
     void loop();
 
-    // DMX addresses are 1..512. Addresses outside that range (or before setup()) read as 0.
-    uint8_t getValue(unsigned int address) const { return dmxgadget_get_slot(_dmxBuffer, address); };
-    // Copies slots that all come from the same sACN packet: the receive task (core 0) cannot
-    // update the buffer while this copies.
-    void getValues(unsigned int startAddress, unsigned int length, void* buffer) const;
-    unsigned long lastReceiveMillis() const { return _lastReceiveMillis; };
+    unsigned long lastReceiveMillis() const override { return _lastReceiveMillis; };
+    // False if the receive task has stopped running. There is no useful check for the WiFi and
+    // Ethernet hardware, and an unplugged cable is not a fault.
+    bool isHealthy() const override;
 
     const bool isLocked() const { return((recv.name()[0] != '\0') && (rxCount > 3)); }; // Wait for at least three valid packets before declaring victory
 
@@ -51,15 +53,21 @@ class SACNGadget : public DMXGadget {
   protected:
     void _setup(std::vector<BLEConfigItem*> userConfigItems) override;
 
+    uint8_t _receivedValue(unsigned int address) const override { return dmxgadget_get_slot(_dmxBuffer, address); };
+    // Copies slots that all come from the same sACN packet: the receive task (core 0) cannot
+    // update the buffer while this copies.
+    void _receivedValues(unsigned int startAddress, unsigned int length, void* buffer) const override;
+    unsigned long _signalLossMillis() const override { return SACN_SIGNAL_LOSS_MS; };
+
     static unsigned long rxCount;
     static unsigned long previousRxCount;
 
-    static unsigned long _lastReceiveMillis;
+    static volatile unsigned long _lastReceiveMillis;
+    static volatile unsigned long _taskMillis;    // when the receive task was last seen running
     static uint8_t _dmxBuffer[DMXGADGET_SLOTS];   // copy of the last packet's slots
     static portMUX_TYPE _bufferLock;              // receive task (writes) vs. getValues() (reads)
 
     TaskHandle_t _sACNReceiveTask;
-    esp_task_wdt_user_handle_t wdt_handle = nullptr;
     void _wifiBegin();
     void _ethernetBegin();
     NetworkInterface* _eth = nullptr;
