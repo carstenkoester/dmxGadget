@@ -11,10 +11,9 @@
 #include "DMXGadget-base.h"
 #include <DMXNowReceiver.h>
 
-// "Wifi Channel" 0 (the default) scans channels 1..13 for the transmitter at every boot; 1..13
-// fixes the channel. Default universe: DMXNOW_DEFAULT_UNIVERSE from DMXNow.h, the same as the
-// DMXNow transmitter's.
-#define DMXNOW_WIFI_CHANNEL_AUTO                 0
+// "Wifi Channel" DMXNOW_WIFI_CHANNEL_AUTO (0, the default) scans channels 1..13 for the transmitter at
+// every boot; 1..13 fixes the channel. Default universe: DMXNOW_DEFAULT_UNIVERSE from DMXNow.h, the
+// same as the DMXNow transmitter's.
 
 #define DMXNOW_SIGNAL_LOSS_MS                  800   // three missed packets: transmitters send at least every 250 ms
 

@@ -37,7 +37,8 @@ void DMXNowGadget::_setup(std::vector<BLEConfigItem*> userConfigItems)
   // Start the receiver
   receiver.debug = true;
   Serial.printf("Waiting for receiver to lock on a transmitter\n");
-  if (!receiver.begin(channel.value(), universe.value(), onReceive, [this] { _whileSearching(200); return true; })) {
+  receiver.onReceive(onReceive);
+  if (!receiver.begin(channel.value(), universe.value(), [this] { _whileSearching(200); return true; })) {
     fatalError(DMXGADGET_ERROR_RADIO_MISSING);
   }
   Serial.printf("Found transmitter\n");
